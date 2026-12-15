@@ -7,7 +7,8 @@ export async function getAdmin() {
   if (!token) return null;
   try {
     const user = await firebaseAdminAuth().verifyIdToken(token);
-    const { data } = await firebaseDb.from("admins").select("role").eq("id", user.uid).maybeSingle();
-    return data ? { user: { id: user.uid, email: user.email ?? "" }, role: data.role as string, sb: firebaseDb } : null;
+    const byUid = await firebaseDb.from("admins").select("role,email").eq("id", user.uid).maybeSingle();
+    const data = byUid.data ?? (user.email ? (await firebaseDb.from("admins").select("role,email").eq("email", user.email).maybeSingle()).data : null);
+    return data ? { user: { id: user.uid, email: user.email ?? String(data.email ?? "") }, role: data.role as string, sb: firebaseDb } : null;
   } catch { return null; }
 }

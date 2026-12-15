@@ -73,10 +73,20 @@ async function withRetry<T>(fn: () => Promise<T>, tries = 3): Promise<T> {
     catch (e) { if (i >= tries) throw e; await new Promise((r) => setTimeout(r, 300 * i)); }
   }
 }
+
+// A provider outage or a misconfigured deployment must not hold the Netlify
+// function open until its gateway timeout. The public page has a safe local
+// fallback, so bound the database wait and let getPublicHome use it.
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) => setTimeout(() => reject(new Error("PUBLIC_DATA_TIMEOUT")), ms)),
+  ]);
+}
 // If this still throws during background revalidation, Next keeps serving the last good page.
 const cachedRaw = unstable_cache(() => withRetry(() => fetchRaw(firebaseDb, false)), ["public-raw"], { tags: ["menu"], revalidate: 60 });
 
 /** Public read path: cached 60s, invalidated by tag "menu" on any admin change. */
 export async function getPublicHome(): Promise<HomeData> {
-  try { return shape(await cachedRaw()); } catch { return sampleHome(); }
+  try { return shape(await withTimeout(cachedRaw(), 8_000)); } catch { return sampleHome(); }
 }

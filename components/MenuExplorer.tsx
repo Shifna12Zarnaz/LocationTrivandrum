@@ -62,26 +62,30 @@ export default function MenuExplorer({ categories, dishes }: { categories: Categ
     return () => window.removeEventListener("hashchange", read);
   }, [categories, dishes]);
 
-  const chip = (on: boolean) => `h-11 border px-4 text-sm ${on ? "border-charcoal bg-charcoal text-ivory" : "border-brass/50 hover:border-brass"}`;
+  const chip = (on: boolean) => `h-10 rounded-full border px-4 text-[11px] font-medium uppercase tracking-[0.14em] transition-colors ${on ? "border-charcoal bg-charcoal text-ivory" : "border-brass/50 bg-transparent text-charcoal/75 hover:border-charcoal hover:text-charcoal"}`;
 
   return (
-    <section id="menu" aria-labelledby="menu-h" className="mx-auto max-w-6xl px-5 py-14">
-      <div className="flex items-center gap-4">
-        <h2 id="menu-h" className="font-serif text-4xl">Explore the menu</h2>
-        <span className="h-px w-16 bg-brass" />
+    <section id="menu" aria-labelledby="menu-h" className="mx-auto max-w-7xl px-5 py-20 md:py-24">
+      <div className="max-w-2xl">
+        <p className="text-[11px] font-medium uppercase tracking-[0.3em] text-brass">From our kitchen</p>
+        <div className="mt-3 flex items-center gap-5">
+          <h2 id="menu-h" className="font-serif text-4xl leading-none md:text-5xl">Explore the menu</h2>
+          <span className="h-px w-16 bg-brass" />
+        </div>
+        <p className="mt-4 max-w-lg text-sm leading-relaxed text-charcoal/65">Thoughtfully prepared dishes, made with generous flavours and served at their best.</p>
       </div>
 
       <div role="group" aria-label="Menu categories" className="no-scrollbar -mx-5 mt-6 flex gap-6 overflow-x-auto px-5">
         {[{ id: "all", name: "All" }, ...categories].map((c) => (
           <button key={c.id} aria-pressed={cat === c.id} onClick={() => setCat(c.id)}
-            className={`h-11 shrink-0 border-b-2 font-serif text-lg ${cat === c.id ? "border-oak" : "border-transparent text-charcoal/70 hover:text-charcoal"}`}>{c.name}</button>
+            className={`h-11 shrink-0 border-b-2 font-serif text-lg transition-colors ${cat === c.id ? "border-oak text-charcoal" : "border-transparent text-charcoal/55 hover:border-brass/50 hover:text-charcoal"}`}>{c.name}</button>
         ))}
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2">
+      <div className="mt-8 flex flex-wrap items-center gap-3 border-y border-brass/30 py-4">
         <label className="sr-only" htmlFor="search">Search dishes</label>
         <input id="search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search dishes"
-          className="h-11 min-w-0 flex-1 basis-48 border border-brass/50 bg-white px-4 text-sm placeholder:text-charcoal/50" />
+          className="h-11 min-w-0 flex-1 basis-48 border border-brass/50 bg-white/70 px-4 text-sm outline-none transition focus:border-charcoal placeholder:text-charcoal/50" />
         {has.veg && <button aria-pressed={veg} onClick={() => setVeg(!veg)} className={chip(veg)}>Vegetarian</button>}
         {has.best && <button aria-pressed={best} onClick={() => setBest(!best)} className={chip(best)}>Bestsellers</button>}
         {has.spec && <button aria-pressed={spec} onClick={() => setSpec(!spec)} className={chip(spec)}>Today&apos;s Special</button>}
@@ -89,7 +93,7 @@ export default function MenuExplorer({ categories, dishes }: { categories: Categ
         {has.diet.map((t) => <button key={t} aria-pressed={diet.includes(t)} onClick={() => setDiet(diet.includes(t) ? diet.filter((x) => x !== t) : [...diet, t])} className={chip(diet.includes(t))}>{t}</button>)}
         {active && <button onClick={reset} className="h-11 px-3 text-sm text-brass underline underline-offset-4">Clear filters</button>}
       </div>
-      <p className="mt-4 text-sm text-charcoal/70" aria-live="polite">{list.length} {list.length === 1 ? "dish" : "dishes"}</p>
+      <p className="mt-5 text-[11px] font-medium uppercase tracking-[0.2em] text-charcoal/55" aria-live="polite">{list.length} {list.length === 1 ? "dish" : "dishes"}</p>
 
       {list.length === 0 ? (
         <div className="mt-8 border border-dashed border-brass/60 p-10 text-center">
@@ -97,15 +101,15 @@ export default function MenuExplorer({ categories, dishes }: { categories: Categ
           <button onClick={reset} className="mt-4 bg-oak px-6 py-3 text-sm">Clear filters</button>
         </div>
       ) : (
-        <ul className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <ul className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {list.map((d) => (
             <li key={d.id}>
-              <button onClick={() => setSel(d)} className={`group flex h-full w-full flex-col bg-white text-left shadow-[0_1px_2px_rgba(32,32,32,.08)] transition hover:bg-sand ${d.available ? "" : "opacity-70"}`}>
+              <button onClick={() => setSel(d)} className={`group flex h-full w-full flex-col border border-brass/20 bg-white text-left shadow-[0_8px_30px_rgba(32,32,32,.06)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_14px_36px_rgba(32,32,32,.12)] ${d.available ? "" : "opacity-70"}`}>
                 <div className="relative aspect-[4/3] w-full overflow-hidden">
                   <Photo src={d.image} tone={d.tone} alt={d.name} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
                   <div className="absolute left-2 top-2"><Badges d={d} /></div>
                 </div>
-                <div className="flex flex-1 flex-col p-4">
+                <div className="flex flex-1 flex-col p-5">
                   <div className="flex items-start justify-between gap-2">
                     <h3 className="font-serif text-xl leading-snug">{d.name}</h3><Dot veg={d.veg} />
                   </div>
