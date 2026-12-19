@@ -43,19 +43,20 @@ class Query<T = any> implements PromiseLike<any> {
         await batch.commit();
         return { data: [], error: null };
       }
-      const snap = await firestore().collection(this.collection).get();
+      // Push filtering, ordering, projection and limits into Firestore.  The
+      // previous implementation downloaded the whole collection and applied
+      // these operations in memory, which charged one read for every stored
+      // document on every page request.
+      let ref: FirebaseFirestore.Query = firestore().collection(this.collection);
+      for (const f of this.filters) {
+        // Document IDs are handled below because they use FieldPath.documentId.
+        ref = ref.where(f.field === "id" ? FirebaseFirestore.FieldPath.documentId() : f.field, f.op, f.value as any);
+      }
+      if (this.sort) ref = ref.orderBy(this.sort.field, this.sort.direction);
+      if (this.max) ref = ref.limit(this.max);
+      if (this.projection) ref = ref.select(...this.projection);
+      const snap = await ref.get();
       let rows: any[] = snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
-      rows = rows.filter((row) => this.filters.every((f) => {
-        const actual = f.field === "id" ? String(row.id) : row[f.field];
-        if (f.op === "==") return f.field === "id" ? String(actual) === String(f.value) : actual === f.value || (actual == null && f.value == null);
-        if (f.op === "in") return Array.isArray(f.value) && f.value.map(String).includes(String(actual));
-        if (f.op === ">=") return actual >= (f.value as any);
-        if (f.op === "<") return actual < (f.value as any);
-        return true;
-      }));
-      if (this.sort) rows.sort((a, b) => (a[this.sort!.field] > b[this.sort!.field] ? 1 : a[this.sort!.field] < b[this.sort!.field] ? -1 : 0) * (this.sort!.direction === "asc" ? 1 : -1));
-      if (this.max) rows = rows.slice(0, this.max);
-      if (this.projection) rows = rows.map((row) => Object.fromEntries(this.projection!.map((key) => [key, row[key]])));
       if (this.singleMode) {
         if (rows.length > 1 || (this.singleMode === "single" && rows.length === 0)) return { data: null, error: new Error("Expected one document") };
         return { data: rows[0] ?? null, error: null };
