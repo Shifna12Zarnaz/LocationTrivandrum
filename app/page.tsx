@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import HomeView from "@/components/HomeView";
 import { getPublicHome } from "@/lib/data";
 
-export const revalidate = 60; // ISR backstop. Admin saves also purge via tag "menu".
+export const revalidate = 1800; // ISR backstop. Admin saves also purge via tag "menu".
 const site = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
 
 export async function generateMetadata(): Promise<Metadata> {

@@ -92,9 +92,9 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   ]);
 }
 // If this still throws during background revalidation, Next keeps serving the last good page.
-const cachedRaw = unstable_cache(() => withRetry(() => fetchRaw(firebaseDb, false)), ["public-raw"], { tags: ["menu"], revalidate: 60 });
+const cachedRaw = unstable_cache(() => withRetry(() => fetchRaw(firebaseDb, false)), ["public-raw"], { tags: ["menu"], revalidate: 1800 });
 
-/** Public read path: cached 60s, invalidated by tag "menu" on any admin change. */
+/** Public read path: cached 30 minutes, invalidated by tag "menu" on any admin change. */
 export async function getPublicHome(): Promise<HomeData> {
   try { return shape(await withTimeout(cachedRaw(), 8_000)); } catch { return sampleHome(); }
 }
