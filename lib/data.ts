@@ -9,15 +9,23 @@ export type Raw = { settings: any; categories: any[]; items: any[]; offers: any[
 
 /** 6 parallel queries, no N+1. drafts=true (admin preview) skips active/published filters; RLS still decides what is visible. */
 export async function fetchRaw(sb: any, drafts: boolean): Promise<Raw> {
-  let cat = sb.from("categories").select("id,name,slug,description,sort_order").is("archived_at", null).order("sort_order");
-  let it = sb.from("menu_items").select("*").is("archived_at", null).order("sort_order");
+  let cat = sb.from("categories").select("id,name,slug,description,sort_order,archived_at").order("sort_order");
+  let it = sb.from("menu_items").select("*").order("sort_order");
   let of = sb.from("offers").select("*").order("sort_order");
   let sl = sb.from("hero_slides").select("*").order("sort_order");
   let sp = sb.from("daily_specials").select("*").order("sort_order");
-  if (!drafts) { cat = cat.eq("is_active", true); of = of.eq("is_active", true); sl = sl.eq("is_active", true); sp = sp.eq("is_active", true); }
+  // The public "All" menu must include every non-archived dish, even when
+  // its category visibility toggle is off. Categories are still excluded
+  // when archived; active toggles are handled by the admin UI only.
+  if (!drafts) { of = of.eq("is_active", true); sl = sl.eq("is_active", true); sp = sp.eq("is_active", true); }
   const [s, c, i, o, h, p] = await Promise.all([sb.from("restaurant_settings").select("*").eq("id", 1).maybeSingle(), cat, it, of, sl, sp]);
   for (const r of [s, c, i, o, h, p]) if (r.error) throw new Error(`DB: ${r.error.message}`);
-  return { settings: s.data, categories: c.data!, items: i.data!, offers: o.data!, slides: h.data!, specials: p.data! };
+  return {
+    settings: s.data,
+    categories: (c.data ?? []).filter((x: any) => !x.archived_at),
+    items: (i.data ?? []).filter((x: any) => !x.archived_at),
+    offers: o.data!, slides: h.data!, specials: p.data!,
+  };
 }
 
 const tone = (id: string) => { let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return 10 + (h % 35); };

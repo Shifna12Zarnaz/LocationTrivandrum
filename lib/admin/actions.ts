@@ -207,13 +207,14 @@ export async function cleanupImages(): Promise<R> {
 
 /* ---- accounts ---- */
 export async function signIn(_: unknown, fd: FormData) {
+  const cookieStore = await cookies();
   const response = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${process.env.NEXT_PUBLIC_FIREBASE_API_KEY}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: String(fd.get("email") || "").trim(), password: String(fd.get("password") || ""), returnSecureToken: true }) });
   if (!response.ok) return { error: "Email or password is wrong." };
   const result = await response.json();
-  (await cookies()).set("firebase_token", result.idToken, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 3600 });
+  cookieStore.set("firebase_token", result.idToken, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 3600 });
   redirect("/admin");
 }
-export async function signOut() { (await cookies()).delete("firebase_token"); redirect("/admin/login"); }
+export async function signOut() { const cookieStore = await cookies(); cookieStore.delete("firebase_token"); redirect("/admin/login"); }
 
 export async function createAdmin(email: string, password: string, role: "admin" | "owner"): Promise<R> {
   try {

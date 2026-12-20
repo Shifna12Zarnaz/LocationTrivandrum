@@ -1,4 +1,5 @@
 import { firestore } from "./admin";
+import { FieldPath } from "firebase-admin/firestore";
 
 type Filter = { field: string; op: FirebaseFirestore.WhereFilterOp; value: unknown };
 
@@ -50,13 +51,17 @@ class Query<T = any> implements PromiseLike<any> {
       let ref: FirebaseFirestore.Query = firestore().collection(this.collection);
       for (const f of this.filters) {
         // Document IDs are handled below because they use FieldPath.documentId.
-        ref = ref.where(f.field === "id" ? FirebaseFirestore.FieldPath.documentId() : f.field, f.op, f.value as any);
+        const value = f.field === "id" ? String(f.value) : f.value;
+        ref = ref.where(f.field === "id" ? FieldPath.documentId() : f.field, f.op, value as any);
       }
-      if (this.sort) ref = ref.orderBy(this.sort.field, this.sort.direction);
-      if (this.max) ref = ref.limit(this.max);
       if (this.projection) ref = ref.select(...this.projection);
       const snap = await ref.get();
       let rows: any[] = snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+      // Sort and limit after filtering to avoid requiring a composite index for
+      // every (archived_at, sort_order) combination. Filtering still happens in
+      // Firestore, so this does not return the whole collection.
+      if (this.sort) rows.sort((a, b) => (a[this.sort!.field] > b[this.sort!.field] ? 1 : a[this.sort!.field] < b[this.sort!.field] ? -1 : 0) * (this.sort!.direction === "asc" ? 1 : -1));
+      if (this.max) rows = rows.slice(0, this.max);
       if (this.singleMode) {
         if (rows.length > 1 || (this.singleMode === "single" && rows.length === 0)) return { data: null, error: new Error("Expected one document") };
         return { data: rows[0] ?? null, error: null };
